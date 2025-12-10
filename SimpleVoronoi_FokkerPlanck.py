@@ -524,6 +524,9 @@ def animate_coverage(n_steps=200, dt=0.3, interval=50):
     trajectory_lines = []
     trajectories = [[] for _ in range(N)]  # Store trajectory points
     
+    voronoi_lines = [] #adding so we can see the changes to the voronoi cell
+    centroid_scatter = None
+
     for i in range(N):
         # Trajectory line
         line, = ax1.plot([], [], c=colors[i % len(colors)], linewidth=1.5, alpha=0.5)
@@ -588,6 +591,30 @@ def animate_coverage(n_steps=200, dt=0.3, interval=50):
         # Compute control
         velocities, centroids, cells = lloyd_controller(positions, bound, field.density_at)
         
+        ##################this allows us to see the cells update real time
+        nonlocal centroid_scatter
+        for line in voronoi_lines:
+            line.remove()
+        voronoi_lines.clear()
+        if centroid_scatter is not None:
+            centroid_scatter.remove()
+
+        # Draw Voronoi cells:
+        for cell in cells:
+            if len(cell) >= 3:
+                center = cell.mean(axis=0)
+                angles = np.arctan2(cell[:, 1] - center[1], cell[:, 0] - center[0])
+                cell_sorted = cell[np.argsort(angles)]
+                cell_closed = np.vstack([cell_sorted, cell_sorted[0]])
+                line, = ax1.plot(cell_closed[:, 0], cell_closed[:, 1], 'b-', linewidth=2, alpha=0.7)
+                voronoi_lines.append(line)
+
+        # Draw centroids:
+        centroids_arr = np.array(centroids)
+        centroid_scatter = ax1.scatter(centroids_arr[:, 0], centroids_arr[:, 1], 
+                                c='black', marker='x', s=150, linewidth=3, zorder=7)
+        #this is the end of the portion of code that draws the cells and centroids real time.
+
         # Update positions
         positions = positions + dt * velocities
         positions = np.clip(positions, xy_min + 0.1, xy_max - 0.1)
